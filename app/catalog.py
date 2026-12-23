@@ -153,11 +153,12 @@ MODELS: dict[str, dict] = {
 
 # Memory each model needs for one piece of text, in GB. A Mac's graphics share
 # the Mac's memory, so there is one figure. The "metal" figures are estimates
-# from the Windows measurements, not measured on a Mac.
+# from the Windows measurements, except OmniVoice's: its half precision weights
+# were measured at 2.0 GB, and PyTorch and the work itself come on top.
 NEEDS: dict[str, dict] = {
     "chatterbox": {"metal": {"ram": 3.5}, "cpu": {"ram": 3.2}},
     "voxcpm2": {"metal": {"ram": 6.8}, "cpu": {"ram": 9.1}},
-    "omnivoice": {"metal": {"ram": 5.0}, "cpu": {"ram": 5.8}},
+    "omnivoice": {"metal": {"ram": 3.2}, "cpu": {"ram": 5.8}},
 }
 
 # OmniVoice builds a clip in steps. 32 is its own default; 16 is twice as

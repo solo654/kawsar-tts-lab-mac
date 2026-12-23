@@ -230,15 +230,15 @@ def check_memory(model_id: str, backend: str) -> None:
 
     Running out of memory in the middle is the worst way to find out: the
     engine dies with a line of code for a message, and a Mac that is already
-    full can freeze. So the free memory is read first. Two fifths less than
-    the model's usual need is let through: macOS compresses and makes room.
+    full can freeze. So the free memory is read first. Half of the
+    model's usual need is let through: macOS compresses other apps and makes room.
     """
     need = NEEDS[model_id][backend if backend in NEEDS[model_id] else "cpu"]["ram"]
     free = hardware.free_ram_gb()
-    if 0 < free < need * 0.6:
+    if 0 < free < need * 0.5:
         where = "on a processor " if backend == "cpu" else ""
         raise UserError(f"{MODELS[model_id]['name']} needs about {need:g} GB of free memory {where}and only {free:.1f} GB is free right now. "
-                        "Close other heavy apps (games, video editors, other AI tools) and try again.")  # fmt: skip
+                        "Close other heavy apps (Chrome tabs, Figma, video editors) and try again. Nothing is downloaded twice.")  # fmt: skip
 
 
 def wav_seconds(path: Path) -> float:
@@ -384,6 +384,8 @@ def install_model(job, model_id: str, order: list[str]) -> dict:
         if not test["ok"]:
             notes.append(f"{RUNTIMES[rt]['label']} was tried and did not work here: {test['error']}" if not passing(test.get("error"))
                          else f"{RUNTIMES[rt]['label']} could not be tested just now: {test['error']}")  # fmt: skip
+            if passing(test.get("error")):
+                break  # the processor needs more memory than the graphics, so it is no way out
             continue
         spoke.append((test["per10"], rt))
         if RUNTIMES[rt]["backend"] == "cpu" or test["per10"] <= SLOW_ON_A_GRAPHICS_CARD:

@@ -71,7 +71,7 @@ def _run() -> None:
         except (UserError, DownloadError) as e:
             job.status, job.error = "failed", str(e)
         except Exception as e:  # a bug: say so plainly and keep the details for a report
-            job.status, job.error = "failed", f"Something unexpected went wrong ({type(e).__name__}: {e}). The details are in data\\logs\\app.log."
+            job.status, job.error = "failed", f"Something unexpected went wrong ({type(e).__name__}: {e}). The details are in data/logs/app.log."
             try:
                 paths.LOGS.mkdir(parents=True, exist_ok=True)
                 with open(paths.LOGS / "app.log", "a", encoding="utf-8") as f:

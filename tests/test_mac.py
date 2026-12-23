@@ -29,7 +29,7 @@ class Mac(unittest.TestCase):
         p = recommend.plan(mac(16))
         self.assertEqual((p["device"], p["pick"], p["torch_runtimes"], p["runtimes"]), ("metal", "omnivoice", ["torch-mps", "torch-cpu"], ["metal", "cpu"]))
         fits = {m["id"]: m["level"] for m in recommend.plan(mac(8))["models"]}
-        self.assertEqual(fits, {"omnivoice": "tight", "chatterbox": "good" if 8 >= 7.5 else "tight", "voxcpm2": "no"})
+        self.assertEqual(fits, {"omnivoice": "tight", "chatterbox": "tight", "voxcpm2": "no"})
         self.assertEqual(recommend.plan(mac(16), "cpu")["runtimes"], ["cpu"])
         self.assertTrue(recommend.plan(mac(16, "12.6"))["notes"])
 
@@ -52,6 +52,14 @@ class Mac(unittest.TestCase):
             engines.install_runtime("metal", Job(), 0, 1)
         self.assertTrue(engines.runtime_ready("metal"))
         self.assertTrue(os.access(engines.runtime_dir("metal") / "audiocpp_cli", os.X_OK))
+
+    def test_an_8_gb_mac_in_normal_use_is_let_through(self):
+        with mock.patch.object(hardware, "free_ram_gb", lambda: 2.3):
+            engines.check_memory("omnivoice", "metal")
+            with self.assertRaises(engines.UserError):
+                engines.check_memory("omnivoice", "cpu")
+        with mock.patch.object(hardware, "free_ram_gb", lambda: 1.0), self.assertRaises(engines.UserError):
+            engines.check_memory("omnivoice", "metal")
 
     def test_killed_for_memory_is_said(self):
         self.assertIn("memory", engines._explain(-9 & 0xFFFFFFFF, ""))

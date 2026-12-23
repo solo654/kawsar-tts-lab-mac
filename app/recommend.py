@@ -10,7 +10,7 @@ from catalog import MODELS, NEEDS
 
 # macOS and the browser need memory for themselves. A model "fits well" with
 # this much to spare and "just fits" with less.
-RAM_SPARE_GOOD, RAM_SPARE_TIGHT = 4.0, 2.0
+RAM_SPARE_GOOD, RAM_SPARE_TIGHT = 5.0, 2.0
 METAL_NEEDS_MACOS = (13, 3)  # what the audio.cpp Mac build was made for
 
 DEVICE_LABEL = {"metal": "Apple graphics (Metal)", "cpu": "processor (CPU)"}
