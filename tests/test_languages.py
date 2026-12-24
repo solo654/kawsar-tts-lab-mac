@@ -7,6 +7,10 @@ import sys
 import unittest
 from pathlib import Path
 
+import os  # noqa: E402
+import tempfile  # noqa: E402
+
+os.environ.setdefault("KAWSAR_TTS_LAB_DATA", tempfile.mkdtemp(prefix="fitl-test-"))  # never the user's own data
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 import languages  # noqa: E402
