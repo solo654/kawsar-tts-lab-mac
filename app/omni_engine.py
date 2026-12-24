@@ -425,12 +425,36 @@ def _voice_key(voice: Path) -> str:
     return hashlib.sha256(voice.read_bytes()).hexdigest()[:32]
 
 
-def _heard(rt: str, voice: Path, cancelled=None, status=None, again: bool = False) -> str:
+# What the sample voice says, so that neither the install test nor a first clip
+# has to load Whisper, which needs over 3 GB of memory by itself.
+SAMPLE_WORDS = ("Hello. This is the sample voice that comes with the app. It was made by a computer, not by a real person. "
+                "Add your own voice and every clip will sound like you.")  # fmt: skip
+
+
+def words_of(voice: Path) -> str:
+    """The words of a recording if they are known already: typed by the user, or heard before."""
+    if voice == engines.SAMPLE_VOICE:
+        return SAMPLE_WORDS
+    return store.read(paths.HEARD, {}).get(_voice_key(voice), "")
+
+
+def set_words(voice: Path, text: str) -> None:
+    key, text = _voice_key(voice), " ".join(text.split())[:1000]
+
+    def keep(items: dict) -> dict:
+        items.pop(key, None)
+        if text:
+            items[key] = text
+        return dict(list(items.items())[-HEARD_KEEP:])
+
+    store.update(paths.HEARD, {}, keep)
+
+
+def _heard(rt: str, voice: Path, cancelled=None, status=None) -> str:
     """The words spoken in a voice recording. Whisper is asked once per recording; the answer is kept."""
-    key = _voice_key(voice)
-    known = store.read(paths.HEARD, {})
-    if not again and known.get(key):
-        return known[key]
+    known = words_of(voice)
+    if known:
+        return known
     if status:
         status("Listening to the voice recording (once per voice)")
     worker = _get(rt, cancelled, None)
@@ -440,17 +464,11 @@ def _heard(rt: str, voice: Path, cancelled=None, status=None, again: bool = Fals
     text = " ".join(str(answer.get("text", "")).split())
     if not text:
         raise UserError(f"{_NAME} could not make out any words in this voice recording. Use a recording of clear speech.")
-
-    def keep(items: dict) -> dict:
-        items.pop(key, None)
-        items[key] = text
-        return dict(list(items.items())[-HEARD_KEEP:])
-
-    store.update(paths.HEARD, {}, keep)
+    set_words(voice, text)
     return text
 
 
-def speak(rt: str, text: str, out_wav: Path, voice: Path | None, language: str, cancelled=None, limit: float = 1800, status=None, again: bool = False) -> dict:
+def speak(rt: str, text: str, out_wav: Path, voice: Path | None, language: str, cancelled=None, limit: float = 1800, status=None) -> dict:
     """Make one clip. Returns {"seconds": wall time, "audio": length of the clip, "work": time spent speaking}."""
     global _last_used, _worker
     if voice is None:
@@ -460,7 +478,7 @@ def speak(rt: str, text: str, out_wav: Path, voice: Path | None, language: str, 
     t0 = time.time()
     with _lock:
         try:
-            said = _heard(rt, voice, cancelled, status, again)
+            said = _heard(rt, voice, cancelled, status)
             worker = _get(rt, cancelled, status)
             if status:
                 status("")
@@ -481,11 +499,11 @@ def speak(rt: str, text: str, out_wav: Path, voice: Path | None, language: str, 
 
 
 def self_test(rt: str, cancelled=None) -> dict:
-    """One real sentence, Whisper included. {"ok": True, "per10": ...} or {"ok": False, "error": why}."""
+    """One real sentence. {"ok": True, "per10": ...} or {"ok": False, "error": why}."""
     out = paths.DOWNLOADS / f"selftest-{rt}-{MODEL_ID}.wav"
     try:
         stop()  # a fresh start: this tests what is on disk now
-        r = speak(rt, engines.TEST_LINE, out, engines.SAMPLE_VOICE, "en", cancelled, limit=900, again=True)
+        r = speak(rt, engines.TEST_LINE, out, engines.SAMPLE_VOICE, "en", cancelled, limit=900)
         work = r["work"] or r["seconds"]
         if work < 25:
             # The first clip also pays for warming up the graphics card. On a

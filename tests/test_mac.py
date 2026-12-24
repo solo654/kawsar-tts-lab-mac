@@ -61,6 +61,15 @@ class Mac(unittest.TestCase):
         with mock.patch.object(hardware, "free_ram_gb", lambda: 1.0), self.assertRaises(engines.UserError):
             engines.check_memory("omnivoice", "metal")
 
+    def test_the_sample_voice_and_typed_words_need_no_whisper(self):
+        paths.ensure()
+        self.assertTrue(omni_engine.words_of(engines.SAMPLE_VOICE))
+        v = Path(tempfile.mkdtemp()) / "v.wav"
+        v.write_bytes(b"voice")
+        self.assertEqual(omni_engine.words_of(v), "")
+        omni_engine.set_words(v, "  আমার   ভয়েস ")
+        self.assertEqual(omni_engine._heard("torch-mps", v), "আমার ভয়েস")
+
     def test_killed_for_memory_is_said(self):
         self.assertIn("memory", engines._explain(-9 & 0xFFFFFFFF, ""))
 

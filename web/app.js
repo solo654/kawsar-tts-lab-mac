@@ -632,6 +632,10 @@ const voicesView = {
             const name = prompt("Name for this voice", v.name);
             if (name && await attempt(() => api.post("/api/voices/rename", { id: v.id, name }))) refresh();
           } }),
+          h("button", { class: "btn small", type: "button", text: v.words ? "Edit words" : "Add words", onclick: async () => {
+            const words = prompt("Type exactly what is said in this recording. In Bangla, use Bangla script.", v.words || "");
+            if (words !== null && await attempt(() => api.post("/api/voices/words", { id: v.id, words }))) refresh();
+          } }),
           h("button", { class: "btn small danger", type: "button", text: "Delete", onclick: async () => {
             if (confirm("Delete the voice \"" + v.name + "\"? Clips already made with it are kept.") && await attempt(() => api.post("/api/voices/delete", { id: v.id }))) refresh();
           } }),
@@ -728,6 +732,7 @@ const voicesView = {
   renderDraft(box) {
     const d = ui.draft;
     const name = h("input", { type: "text", maxlength: "40", value: d.name, "aria-label": "Name of this voice" });
+    const words = h("textarea", { rows: "3", maxlength: "1000", "aria-label": "Words in this recording", placeholder: "Type exactly what you hear" });
     const mine = h("input", { type: "checkbox" });
     const save = h("button", { class: "btn primary", type: "button", text: "Save voice", disabled: true });
     mine.addEventListener("change", () => { save.disabled = !mine.checked; });
@@ -735,6 +740,7 @@ const voicesView = {
       save.disabled = true;
       const out = await attempt(() => api.send("/api/voices?name=" + encodeURIComponent(name.value.trim() || "My voice"), d.blob));
       if (!out) { save.disabled = false; return; }
+      if (words.value.trim()) await attempt(() => api.post("/api/voices/words", { id: out.voice.id, words: words.value }));
       URL.revokeObjectURL(d.url);
       ui.draft = null; ui.adding = null;
       ui.voice = out.voice.id; store.set("voice", ui.voice); store.set("picked", "1");
@@ -749,6 +755,8 @@ const voicesView = {
       h("div", { class: "draft" },
         h("audio", { controls: true, src: d.url }),
         h("label", { class: "field" }, h("span", { text: "Name" }), name),
+        h("label", { class: "field" }, h("span", { text: "Words in the recording" }), words),
+        h("p", { class: "note", text: "Recommended on an 8 GB Mac. Left empty, OmniVoice loads a second large model once to work the words out." }),
         h("label", { class: "check" }, mine, h("span", { text: "This is my own voice, or I have this person's permission to copy it." })),
         h("div", { class: "adder-ways" }, save,
           h("button", { class: "btn quiet", type: "button", text: "Discard", onclick: () => { URL.revokeObjectURL(d.url); ui.draft = null; ui.adding = null; this.renderAdder(); } }))));

@@ -96,6 +96,27 @@ def rename(voice_id: str, name: str) -> None:
     store.update(paths.VOICE_INDEX, [], change)
 
 
+def set_words(voice_id: str, words: str) -> None:
+    """What is said in the recording. With it, OmniVoice does not have to listen for the words itself."""
+    import omni_engine
+
+    p = path_of(voice_id)
+    if voice_id == SAMPLE_ID or p is None:
+        raise UserError("That voice is not here any more.")
+    omni_engine.set_words(p, words)
+
+
+def with_words() -> list[dict]:
+    """all_voices(), each with the words of its recording as far as they are known."""
+    import omni_engine
+
+    items = all_voices()
+    for v in items:
+        p = path_of(v["id"])
+        v["words"] = omni_engine.words_of(p) if p else ""
+    return items
+
+
 def delete(voice_id: str) -> None:
     p = path_of(voice_id)
     if voice_id != SAMPLE_ID and p:

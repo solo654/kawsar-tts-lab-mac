@@ -372,7 +372,16 @@ def install_model(job, model_id: str, order: list[str]) -> dict:
     for rt in order:
         install_runtime(rt, job, weight * 0.96, (1 - weight) * 0.96)
         job.report(0.97, f"Testing {m['name']} on {RUNTIMES[rt]['on']}")
-        test = self_test(rt, model_id, job.cancelled)
+        began, told = time.time(), [0.0]
+
+        def watch() -> bool:  # asked several times a second while the engine works
+            now = time.time()
+            if now - told[0] > 2:
+                told[0], spent = now, int(now - began)
+                job.report(0.97, f"Testing {m['name']} on {RUNTIMES[rt]['on']}: {spent // 60} min {spent % 60:02d} s so far")
+            return job.cancelled()
+
+        test = self_test(rt, model_id, watch)
         # A way that ran out of memory is not written down as one that does
         # not work on this Mac: it would never be tried again.
         if test["ok"] or not passing(test.get("error")):

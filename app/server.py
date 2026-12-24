@@ -97,7 +97,7 @@ def state() -> dict:
         "models": models,
         # engines kept for the other choice of "Best for this Mac / Processor only"
         "spare": {"gb": round(sum(engines.runtime_disk_gb(rt) for rt in engines.spare_runtimes()), 1), "count": len(engines.spare_runtimes())},
-        "voices": voices.all_voices(),
+        "voices": voices.with_words(),
         "clips": speech.history()[:200],
         "settings": {"has_key": bool(key), "key_hint": ("…" + key[-4:]) if len(key) >= 8 else "", "gemini_model": cfg["gemini_model"],
                      "device": cfg["device"], "language": cfg["language"], "script": cfg["script"]},
@@ -314,6 +314,9 @@ class Handler(BaseHTTPRequestHandler):
             return {"ok": True}
         if path == "/api/voices/rename":
             voices.rename(str(data.get("id")), str(data.get("name") or ""))
+            return {"ok": True}
+        if path == "/api/voices/words":
+            voices.set_words(str(data.get("id")), str(data.get("words") or ""))
             return {"ok": True}
         if path == "/api/voices/delete":
             voices.delete(str(data.get("id")))
