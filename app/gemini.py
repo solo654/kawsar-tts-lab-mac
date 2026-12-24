@@ -1,18 +1,23 @@
 """Script polishing with the user's own Google Gemini key.
 
-The key is typed by the user on the Settings page, kept in data\\config.json
+The key is typed by the user on the Settings page, kept in data/config.json
 on their Mac, and sent to one place only: Google's Gemini API. This file is
 the only one that talks to it.
 """
 
 from __future__ import annotations
 
+import http.client
 import json
 import re
+import socket
+import ssl
+import time
 import urllib.error
 import urllib.request
 
 from jobs import UserError
+
 
 class ModelUnavailable(UserError):
     """This model cannot be used right now (its free limit is used up, or Google
@@ -27,7 +32,34 @@ _NOT_TEXT = ("embedding", "imagen", "image", "banana", "tts", "audio", "live", "
              "learnlm", "lyria", "transcribe", "deep-research", "antigravity")  # fmt: skip
 
 
-def _call(key: str, path: str, body: dict | None = None, timeout: float = 90):
+def _unreachable(e: Exception) -> UserError:
+    """What really went wrong between this Mac and Google, in words. The
+    technical reason stays in brackets, so a screenshot is enough to find it."""
+    why = getattr(e, "reason", None)
+    why = why if isinstance(why, BaseException) else e
+    tech = f" ({type(why).__name__}: {str(why)[:120]})"
+    if isinstance(why, TimeoutError) or "timed out" in str(why):
+        return ModelUnavailable("This Gemini model took too long to answer. Try again, or pick another model in Settings." + tech)
+    if isinstance(why, ssl.SSLError):
+        return UserError("The secure connection to Google failed. A VPN, an antivirus or a wrong clock on this Mac can cause this." + tech)
+    if isinstance(why, socket.gaierror):
+        return UserError("Google's address could not be found. Check the internet connection, or turn a VPN off and try again." + tech)
+    return UserError("The connection to Google was cut off. Check the internet connection and try again." + tech)
+
+
+def _call(key: str, path: str, body: dict | None = None, timeout: float = 60):
+    """One request, made a second time if the connection was cut off."""
+    for last in (False, True):
+        try:
+            return _request(key, path, body, timeout)
+        except (http.client.HTTPException, OSError) as e:
+            said = _unreachable(e)
+            if last or isinstance(said, ModelUnavailable):
+                raise said from e
+            time.sleep(1)
+
+
+def _request(key: str, path: str, body: dict | None, timeout: float):
     req = urllib.request.Request(
         f"{API}/{path}",
         data=json.dumps(body).encode("utf-8") if body is not None else None,
@@ -49,10 +81,8 @@ def _call(key: str, path: str, body: dict | None = None, timeout: float = 90):
         if e.code == 404:
             raise ModelUnavailable("Google no longer offers this model. Pick another one in Settings.") from e
         if e.code >= 500:
-            raise UserError("Google's service is having trouble right now. Try again in a minute.") from e
+            raise ModelUnavailable("This Gemini model is overloaded right now. Try again in a minute, or pick another model in Settings.") from e
         raise UserError(f"Google refused the request: {said[:200] or e.code}") from e
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
-        raise UserError("Could not reach Google. Check the internet connection.") from e
 
 
 def usually_free(model_id: str) -> bool:
